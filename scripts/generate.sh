@@ -114,6 +114,12 @@ candidate_battle="${tx_dir}/candidate/battle"
 candidate_version="${tx_dir}/candidate/version.txt"
 mkdir -p "$candidate_battle" "${tx_dir}/backup"
 
+if [[ -d battle ]]; then
+  had_battle=1
+  cp -RpP battle/. "${candidate_battle}/"
+  find "$candidate_battle" -maxdepth 1 -type f -name '*.go' ! -name '*_test.go' -delete
+fi
+
 copied_generated=0
 for file in "${generated_files[@]}"; do
   base="$(basename "$file")"
@@ -127,16 +133,6 @@ done
 if [[ "$copied_generated" -eq 0 ]]; then
   echo "Generator produced no non-test Go files; aborting without modifying battle/" >&2
   exit 1
-fi
-
-if [[ -d battle ]]; then
-  had_battle=1
-  shopt -s nullglob
-  existing_tests=(battle/*_test.go)
-  shopt -u nullglob
-  for test_file in "${existing_tests[@]}"; do
-    cp -p "$test_file" "${candidate_battle}/$(basename "$test_file")"
-  done
 fi
 
 if [[ -f version.txt ]]; then

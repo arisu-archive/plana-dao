@@ -126,6 +126,11 @@ for file in "${generated_files[@]}"; do
   if [[ "$base" == *_test.go ]]; then
     continue
   fi
+  dest="${candidate_battle}/${base}"
+  if [[ -e "$dest" || -L "$dest" ]]; then
+    echo "Refusing to overwrite non-regular preserved path occupying generated target: battle/${base}" >&2
+    exit 1
+  fi
   cp "$file" "${candidate_battle}/${base}"
   copied_generated=$((copied_generated + 1))
 done

@@ -237,3 +237,46 @@ BA_TOGO_BIN="${bin_dir}/ba-togo" DECOMPILED_ZIP="${work_root}/archive.zip" SKIP_
 test -f "${work_root}/lint_ok"
 assert_fixtures_preserved "$copy" "$orig_smoke"
 echo "PASS [success]"
+
+# 7. Directory occupying a generated target path fails cleanly and leaves local data intact.
+copy="$(setup_copy case_dir_collision)"
+rm -f "${copy}/battle/decode.go"
+mkdir -p "${copy}/battle/decode.go"
+printf 'keep-me\n' > "${copy}/battle/decode.go/keep.txt"
+before="$(snapshot_dir "$copy")"
+bin_dir="${work_root}/bin_dir_collision"
+mkdir -p "$bin_dir"
+make_stub_converter "${bin_dir}/ba-togo" 0
+make_stub_lint "${bin_dir}/golangci-lint" "${work_root}/lint_dir_collision" 0
+if BA_TOGO_BIN="${bin_dir}/ba-togo" DECOMPILED_ZIP="${work_root}/archive.zip" SKIP_LINT=0 PATH="${bin_dir}:$PATH" \
+  "${copy}/scripts/generate.sh" com.YostarJP.BlueArchive 9.9.9 2>/dev/null; then
+  echo "FAIL [dir_collision]: expected nonzero exit" >&2
+  exit 1
+fi
+test ! -e "${work_root}/lint_dir_collision"
+test -d "${copy}/battle/decode.go"
+test ! -e "${copy}/battle/decode.go/decode.go"
+assert_unchanged dir_collision "$before" "$(snapshot_dir "$copy")"
+echo "PASS [dir_collision]"
+
+# 8. Symlink occupying a generated target path fails cleanly without redirecting writes outside.
+copy="$(setup_copy case_symlink_collision)"
+rm -f "${copy}/battle/decode.go"
+outside_target="${work_root}/outside_collision_target.txt"
+printf 'ORIGINAL_OUTSIDE\n' > "$outside_target"
+ln -s "$outside_target" "${copy}/battle/decode.go"
+before="$(snapshot_dir "$copy")"
+bin_dir="${work_root}/bin_symlink_collision"
+mkdir -p "$bin_dir"
+make_stub_converter "${bin_dir}/ba-togo" 0
+make_stub_lint "${bin_dir}/golangci-lint" "${work_root}/lint_symlink_collision" 0
+if BA_TOGO_BIN="${bin_dir}/ba-togo" DECOMPILED_ZIP="${work_root}/archive.zip" SKIP_LINT=0 PATH="${bin_dir}:$PATH" \
+  "${copy}/scripts/generate.sh" com.YostarJP.BlueArchive 9.9.9 2>/dev/null; then
+  echo "FAIL [symlink_collision]: expected nonzero exit" >&2
+  exit 1
+fi
+test ! -e "${work_root}/lint_symlink_collision"
+test -L "${copy}/battle/decode.go"
+test "$(cat "$outside_target")" = "ORIGINAL_OUTSIDE"
+assert_unchanged symlink_collision "$before" "$(snapshot_dir "$copy")"
+echo "PASS [symlink_collision]"

@@ -87,12 +87,12 @@ Generated APIs track the game client and can change between module releases. Pin
 
 ## Release prerequisites
 
-Current prerelease module pins in `go.mod` and `go.sum` point to genuine upstream commits via Go pseudo-versions (`github.com/arisu-archive/memorypack-go/v2` `v2.0.1-0.20261215223231-49d3fb79fb81` and `github.com/arisu-archive/plana-flatbuffers` `v0.19.1-0.20261216040710-344ff61b6fc7`) with verified checksums, so standalone `go mod tidy` and the [CI workflow](.github/workflows/ci.yml) run without a local `go.work` override.
+Module pins in `go.mod` and `go.sum` target the tagged upstream releases `github.com/arisu-archive/memorypack-go/v2` `v2.1.0` and `github.com/arisu-archive/plana-flatbuffers` `v0.20.0` with verified checksums, so standalone `go mod tidy` and the [CI workflow](.github/workflows/ci.yml) run without a local `go.work` override.
 
-Before tagging a stable release of `plana-dao`:
+Release requirements for `plana-dao`:
 
-1. Release tagged versions of `github.com/arisu-archive/memorypack-go/v2` (including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) and `github.com/arisu-archive/plana-flatbuffers` (with the battle `FlatData.StatType` enum), then replace the prerelease pseudo-version pins in `go.mod`, run `go mod tidy`, and commit the updated `go.sum` entries. The [CI workflow](.github/workflows/ci.yml) also materializes missing checksums for both modules via `go mod download` when absent.
-2. Merge and publish the `go-memorypack` target and DiffableCs member-ordering support in `github.com/arisu-archive/bluearchive-togo` so `generate.yml` (`go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest`) reproduces the same output in CI.
+1. Keep `go.mod` and `go.sum` pinned to tagged releases of `github.com/arisu-archive/memorypack-go/v2` (`v2.1.0`+, including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) and `github.com/arisu-archive/plana-flatbuffers` (`v0.20.0`+, with the battle `FlatData.StatType` enum). The [CI workflow](.github/workflows/ci.yml) also materializes missing checksums for both modules via `go mod download` when absent.
+2. Use the `go-memorypack` generator baseline (`github.com/arisu-archive/bluearchive-togo` `v1.9.0` with `DiffableCs` member-ordering support) so [`.github/workflows/generate.yml`](.github/workflows/generate.yml) (`go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest` via [`scripts/generate.sh`](scripts/generate.sh)) reproduces the same output in CI.
 
 ## Testing
 

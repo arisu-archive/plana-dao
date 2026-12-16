@@ -1,0 +1,81 @@
+name: Bump Flatbuffers
+
+on:
+  repository_dispatch:
+    types: [bump-flatbuffers]
+  workflow_dispatch:
+    inputs:
+      flatbuffers_version:
+        description: "Target plana-flatbuffers version (e.g. v0.20.0)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    name: Bump plana flatbuffers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate version
+        id: version
+        env:
+          VERSION: ${{ inputs.flatbuffers_version || github.event.client_payload.flatbuffers_version }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid flatbuffers_version: $VERSION"; exit 1; }
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: master
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Bump flatbuffers dependencies
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/plana-flatbuffers@${VERSION}"
+          GOPRIVATE=github.com/arisu-archive go mod tidy
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet go.mod go.sum; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No version changes."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate GitHub App token
+        if: steps.diff.outputs.changed == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_CHAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Create pull request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: chore/bump-flatbuffers-${{ steps.version.outputs.value }}
+          base: master
+          commit-message: "fix(deps): bump plana-flatbuffers to ${{ steps.version.outputs.value }}"
+          title: "fix(deps): bump plana-flatbuffers to ${{ steps.version.outputs.value }}"
+          body: |
+            Automated bump of `plana-flatbuffers` to `${{ steps.version.outputs.value }}`.
+
+            Triggered by `${{ github.event_name }}` — [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          delete-branch: true

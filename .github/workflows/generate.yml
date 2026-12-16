@@ -1,0 +1,182 @@
+name: Generate DAO from Decompiled Code
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      force_update:
+        type: boolean
+        required: false
+        description: "Force update the library"
+      version:
+        type: string
+        required: false
+        default: ""
+        description: "Target APK version (optional, defaults to latest)"
+      flatbuffers_version:
+        type: string
+        required: false
+        default: ""
+        description: "Target plana-flatbuffers version (optional, e.g. v0.20.0)"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: generate-dao
+  cancel-in-progress: false
+
+jobs:
+  determine-version:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.get-version.outputs.skip }}
+      version: ${{ steps.get-version.outputs.version }}
+      flatbuffers_version: ${{ steps.get-version.outputs.flatbuffers_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+          sparse-checkout: |
+            version.txt
+            go.mod
+          sparse-checkout-cone-mode: false
+      - name: Check the APK version
+        id: get-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_UPDATE: ${{ inputs.force_update }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FB_VERSION: ${{ inputs.flatbuffers_version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            [[ "$INPUT_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $INPUT_VERSION"; exit 1; }
+            target_version="$INPUT_VERSION"
+          else
+            target_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.YostarJP.BlueArchive/version.txt)
+            target_version=${target_version%$'\r'}
+            [[ "$target_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Invalid APK version: $target_version"; exit 1; }
+          fi
+          echo "::notice title=Target APK Version::$target_version"
+
+          if [ -n "$INPUT_FB_VERSION" ]; then
+            [[ "$INPUT_FB_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid flatbuffers_version: $INPUT_FB_VERSION"; exit 1; }
+          fi
+
+          echo "version=$target_version" >> "$GITHUB_OUTPUT"
+          echo "flatbuffers_version=$INPUT_FB_VERSION" >> "$GITHUB_OUTPUT"
+
+          if [ "$FORCE_UPDATE" = "true" ]; then
+            echo "Forcing update..."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          needs_update=false
+          if [ ! -f version.txt ]; then
+            echo "Version file not found."
+            needs_update=true
+          else
+            current_version=$(tr -d '\r\n' < version.txt)
+            if [ "$current_version" != "$target_version" ]; then
+              echo "Version differs ($current_version -> $target_version)."
+              needs_update=true
+            elif [ -n "$INPUT_FB_VERSION" ]; then
+              escaped_fb_ver="${INPUT_FB_VERSION//./\\.}"
+              if [ ! -f go.mod ] || ! grep -Eq "^[[:space:]]*(require[[:space:]]+)?github\.com/arisu-archive/plana-flatbuffers[[:space:]]+${escaped_fb_ver}([[:space:]]|$)" go.mod; then
+                echo "go.mod does not match target plana-flatbuffers $INPUT_FB_VERSION."
+                needs_update=true
+              fi
+            fi
+          fi
+
+          if [ "$needs_update" = "false" ]; then
+            echo "Current version is up to date ($current_version). Skipping..."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$INPUT_FB_VERSION" ]; then
+            open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base master --head "feat/generate-dao-${target_version}" --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | .number][0] // ""')
+            if [ -n "$open_pr" ]; then
+              echo "::notice title=Open PR Exists::Open PR #${open_pr} already exists for feat/generate-dao-${target_version}. Skipping unpinned run to preserve PR state."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+  generate-dao:
+    runs-on: ubuntu-latest
+    needs: determine-version
+    if: needs.determine-version.outputs.skip == 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+      - name: Setup SSH agent
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY }}
+      - name: Download decompiled zip file
+        env:
+          VER: ${{ needs.determine-version.outputs.version }}
+        run: curl -sfL --retry 3 "https://ba.pokeguy.dev/com.YostarJP.BlueArchive/${VER}/decompiled.zip" -o "${RUNNER_TEMP}/output.zip"
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Generate the DAO models
+        env:
+          GOPRIVATE: github.com/arisu-archive
+          VER: ${{ needs.determine-version.outputs.version }}
+          FB_VER: ${{ needs.determine-version.outputs.flatbuffers_version }}
+        run: |
+          git config --global --add url."git@github.com:".insteadOf "https://github.com/"
+          DECOMPILED_ZIP="${RUNNER_TEMP}/output.zip" SKIP_LINT=1 ./scripts/generate.sh com.YostarJP.BlueArchive "$VER"
+          git config --global --unset url."git@github.com:".insteadOf "https://github.com/"
+          if [ -n "$FB_VER" ]; then
+            GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/plana-flatbuffers@${FB_VER}"
+          fi
+          GOPRIVATE=github.com/arisu-archive go mod tidy
+      - name: Fix the linting issues
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: --fix ./...
+      - name: Verify generated code
+        run: go build ./... && go vet ./... && go test -race ./...
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_CHAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: master
+          branch: feat/generate-dao-${{ needs.determine-version.outputs.version }}
+          commit-message: "feat(battle): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          title: "feat(battle): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          body: "* Version: ${{ needs.determine-version.outputs.version }}"
+          labels: |
+            needs-review
+            auto-release
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            battle
+            version.txt
+            go.mod
+            go.sum
+          delete-branch: true

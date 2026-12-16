@@ -87,9 +87,11 @@ Generated APIs track the game client and can change between module releases. Pin
 
 ## Release prerequisites
 
-Before merging or running standalone remote `go mod tidy` / GitHub Actions workflows without a local `go.work` override:
+Current prerelease module pins in `go.mod` and `go.sum` point to genuine upstream commits via Go pseudo-versions (`github.com/arisu-archive/memorypack-go/v2` `v2.0.1-0.20261215223231-49d3fb79fb81` and `github.com/arisu-archive/plana-flatbuffers` `v0.19.1-0.20261216040710-344ff61b6fc7`) with verified checksums, so standalone `go mod tidy` and the [CI workflow](.github/workflows/ci.yml) run without a local `go.work` override.
 
-1. Release `github.com/arisu-archive/memorypack-go/v2` as `v2.1.0` (including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) and `github.com/arisu-archive/plana-flatbuffers` as `v0.20.0` (with the battle `FlatData.StatType` enum), then run `go mod tidy` in this repository and commit the authentic `go.sum` entries before merge. The [CI workflow](.github/workflows/ci.yml) also materializes missing checksums for both modules via `go mod download` when absent so the first verification run succeeds once both releases are published.
+Before tagging a stable release of `plana-dao`:
+
+1. Release tagged versions of `github.com/arisu-archive/memorypack-go/v2` (including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) and `github.com/arisu-archive/plana-flatbuffers` (with the battle `FlatData.StatType` enum), then replace the prerelease pseudo-version pins in `go.mod`, run `go mod tidy`, and commit the updated `go.sum` entries. The [CI workflow](.github/workflows/ci.yml) also materializes missing checksums for both modules via `go mod download` when absent.
 2. Merge and publish the `go-memorypack` target and DiffableCs member-ordering support in `github.com/arisu-archive/bluearchive-togo` so `generate.yml` (`go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest`) reproduces the same output in CI.
 
 ## Testing

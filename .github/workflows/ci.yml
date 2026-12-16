@@ -16,6 +16,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: Ensure module checksums
+        run: |
+          set -euo pipefail
+          for mod in \
+            github.com/arisu-archive/memorypack-go/v2 \
+            github.com/arisu-archive/plana-flatbuffers; do
+            ver="$(go list -m -f '{{.Version}}' "$mod")"
+            if [ ! -f go.sum ] || ! grep -Fq "${mod} ${ver} h1:" go.sum || ! grep -Fq "${mod} ${ver}/go.mod h1:" go.sum; then
+              go mod download "$mod"
+            fi
+          done
       - run: go build ./...
       - run: go vet ./...
       - run: go test -race ./...

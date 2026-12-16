@@ -1,6 +1,4 @@
 github.com/arisu-archive/bluearchive-fbs-utils v0.0.0-20260824210021-d8b78076e87f h1:k2EoijG+Kk4IOVMDBA+pqkbecRyRjgvdH9CMCcZ1Jog=
 github.com/arisu-archive/bluearchive-fbs-utils v0.0.0-20260824210021-d8b78076e87f/go.mod h1:xVV8J56yx9gEu5a4x/zDMWpYyHuaoKT1pGoVA1za5X8=
-github.com/arisu-archive/plana-flatbuffers v0.19.0 h1:0bfZAQsESdmyy7STblUq73WPZXDVaAj3E0Tj2rfaJSU=
-github.com/arisu-archive/plana-flatbuffers v0.19.0/go.mod h1:KFIvLBiDtH2EJIgZ1fZAgAmeyHnxudR3X4MHsr7w3OE=
 github.com/google/flatbuffers v25.12.19+incompatible h1:haMV2JRRJCe1998HeW/p0X9UaMTK6SDo0ffLn2+DbLs=
 github.com/google/flatbuffers v25.12.19+incompatible/go.mod h1:1AeVuKshWv4vARoZatz6mlQ0JxURH0Kv5+zNeJKJCa8=

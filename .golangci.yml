@@ -216,6 +216,9 @@ linters:
         path: ^battle/unions\.go$
         text: function-length
       - linters:
+          - misspell
+        path: ^battle/([^/]{1,4}|.*([^t]|[^s]t|[^e]st|[^t]est|[^_]test))\.go$
+      - linters:
           - wrapcheck
         path: ^battle/
       - linters:

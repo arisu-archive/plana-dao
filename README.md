@@ -81,15 +81,15 @@ For offline verification with a locally built `ba-togo` binary and a local `deco
 BA_TOGO_BIN=/path/to/ba-togo DECOMPILED_ZIP=/path/to/decompiled.zip ./scripts/generate.sh com.YostarJP.BlueArchive <client-version>
 ```
 
-`scripts/generate.sh` stages generated files in a temporary directory first, removes obsolete generated `.go` files only after conversion succeeds, preserves `*_test.go` smoke tests, and leaves `battle/` and `version.txt` untouched if regeneration fails.
+`scripts/generate.sh` stages generated files and preserved `*_test.go` smoke tests in a same-filesystem transaction directory, backs up the previous `battle/` directory and `version.txt`, and rolls both back cleanly if conversion, copy, `golangci-lint`, or version installation fails.
 
 Generated APIs track the game client and can change between module releases. Pin a module version when reproducible builds matter.
 
 ## Release prerequisites
 
-Before running standalone remote `go mod tidy` or GitHub Actions workflows without a local `go.work` override:
+Before merging or running standalone remote `go mod tidy` / GitHub Actions workflows without a local `go.work` override:
 
-1. Release `github.com/arisu-archive/memorypack-go/v2` as `v2.1.0` (including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) so `go.mod`'s `v2.1.0` requirement resolves from the module proxy and its checksum can be recorded in `go.sum`.
+1. Release `github.com/arisu-archive/memorypack-go/v2` as `v2.1.0` (including the `/v2` module path, unmanaged struct support, embedded struct flattening, and union/member ordering fixes) and `github.com/arisu-archive/plana-flatbuffers` as `v0.20.0` (with the battle `FlatData.StatType` enum), then run `go mod tidy` in this repository and commit the authentic `go.sum` entries before merge. The [CI workflow](.github/workflows/ci.yml) also materializes missing checksums for both modules via `go mod download` when absent so the first verification run succeeds once both releases are published.
 2. Merge and publish the `go-memorypack` target and DiffableCs member-ordering support in `github.com/arisu-archive/bluearchive-togo` so `generate.yml` (`go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest`) reproduces the same output in CI.
 
 ## Testing

@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/arisu-archive/memorypack-go/v2 v2.1.0
-	github.com/arisu-archive/plana-flatbuffers v0.19.0
+	github.com/arisu-archive/plana-flatbuffers v0.20.0
 )
 
 require (

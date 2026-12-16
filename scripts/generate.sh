@@ -27,7 +27,36 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/plana-dao-gen.XXXXXX")"
-trap 'rm -rf "$tmp_dir"' EXIT
+tx_dir="$(mktemp -d "${repo_root}/.generate-tx.XXXXXX")"
+swapped=0
+had_battle=0
+had_version=0
+
+cleanup() {
+  local exit_code=$?
+  set +e
+  if [[ "$swapped" -eq 1 ]]; then
+    if [[ "$had_battle" -eq 1 ]]; then
+      if [[ -d "${tx_dir}/backup/battle" ]]; then
+        rm -rf "${repo_root}/battle"
+        mv "${tx_dir}/backup/battle" "${repo_root}/battle"
+      fi
+    else
+      rm -rf "${repo_root}/battle"
+    fi
+
+    if [[ "$had_version" -eq 1 ]]; then
+      if [[ -f "${tx_dir}/backup/version.txt" ]] && ! cmp -s "${tx_dir}/backup/version.txt" "${repo_root}/version.txt" 2>/dev/null; then
+        cp -p "${tx_dir}/backup/version.txt" "${repo_root}/version.txt"
+      fi
+    else
+      rm -f "${repo_root}/version.txt"
+    fi
+  fi
+  rm -rf "$tx_dir" "$tmp_dir"
+  exit "$exit_code"
+}
+trap cleanup EXIT
 
 zip_path=""
 if [[ -n "${DECOMPILED_ZIP:-}" ]]; then
@@ -81,19 +110,51 @@ if [[ ${#generated_files[@]} -eq 0 ]]; then
   exit 1
 fi
 
-mkdir -p battle
-find battle -maxdepth 1 -type f -name '*.go' ! -name '*_test.go' -delete
+candidate_battle="${tx_dir}/candidate/battle"
+candidate_version="${tx_dir}/candidate/version.txt"
+mkdir -p "$candidate_battle" "${tx_dir}/backup"
 
+copied_generated=0
 for file in "${generated_files[@]}"; do
   base="$(basename "$file")"
   if [[ "$base" == *_test.go ]]; then
     continue
   fi
-  cp "$file" "battle/${base}"
+  cp "$file" "${candidate_battle}/${base}"
+  copied_generated=$((copied_generated + 1))
 done
 
-printf '%s' "$version" > version.txt
+if [[ "$copied_generated" -eq 0 ]]; then
+  echo "Generator produced no non-test Go files; aborting without modifying battle/" >&2
+  exit 1
+fi
+
+if [[ -d battle ]]; then
+  had_battle=1
+  shopt -s nullglob
+  existing_tests=(battle/*_test.go)
+  shopt -u nullglob
+  for test_file in "${existing_tests[@]}"; do
+    cp -p "$test_file" "${candidate_battle}/$(basename "$test_file")"
+  done
+fi
+
+if [[ -f version.txt ]]; then
+  had_version=1
+  cp -p version.txt "${tx_dir}/backup/version.txt"
+fi
+
+printf '%s' "$version" > "$candidate_version"
+
+swapped=1
+if [[ "$had_battle" -eq 1 ]]; then
+  mv battle "${tx_dir}/backup/battle"
+fi
+mv "$candidate_battle" battle
 
 if [[ "${SKIP_LINT:-0}" != "1" ]] && command -v golangci-lint >/dev/null 2>&1; then
   golangci-lint run --fix ./...
 fi
+
+mv "$candidate_version" version.txt
+swapped=0

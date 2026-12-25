@@ -119,10 +119,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: master
-      - name: Setup SSH agent
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY }}
       - name: Download decompiled zip file
         env:
           VER: ${{ needs.determine-version.outputs.version }}
@@ -137,9 +133,7 @@ jobs:
           VER: ${{ needs.determine-version.outputs.version }}
           FB_VER: ${{ needs.determine-version.outputs.flatbuffers_version }}
         run: |
-          git config --global --add url."git@github.com:".insteadOf "https://github.com/"
           DECOMPILED_ZIP="${RUNNER_TEMP}/output.zip" SKIP_LINT=1 ./scripts/generate.sh com.YostarJP.BlueArchive "$VER"
-          git config --global --unset url."git@github.com:".insteadOf "https://github.com/"
           if [ -n "$FB_VER" ]; then
             GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/plana-flatbuffers@${FB_VER}"
           fi

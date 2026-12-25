@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/arisu-archive/plana-dao/compare/v1.0.0...v1.1.0) (2026-12-25)
+
+
+### Features
+
+* **battle:** generate battle DAO models for 1.76.488433 ([#6](https://github.com/arisu-archive/plana-dao/issues/6)) ([2e7755d](https://github.com/arisu-archive/plana-dao/commit/2e7755d05c4a51bc70a453973729f78c7fe02041))
+
+
+### Bug Fixes
+
+* **ci:** generate the models without an SSH key ([f40d297](https://github.com/arisu-archive/plana-dao/commit/f40d2970edaba284da5088a115f8373ee8dac0a0))
+* **ci:** generate the models without an SSH key ([5bfc725](https://github.com/arisu-archive/plana-dao/commit/5bfc72597d34336bb4020db612a3cb850e8e6ee6))
+
 ## 1.0.0 (2026-12-16)
 
 

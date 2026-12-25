@@ -6,11 +6,12 @@ import (
 
 type SupporterEntityDAO struct {
 	SummonEntityDAOBase
-	CostumeId                           int64             `json:"CostumeId"`
-	InitialAbilities                    []SkillAbilityDAO `json:"InitialAbilities"`
-	SuccessionFromCasterEquip           bool              `json:"SuccessionFromCasterEquip"`
-	SuccessionFromCasterCharacterWeapon bool              `json:"SuccessionFromCasterCharacterWeapon"`
-	SuccessionFromCasterCharacterGear   bool              `json:"SuccessionFromCasterCharacterGear"`
+	CostumeId                            int64             `json:"CostumeId"`
+	InitialAbilities                     []SkillAbilityDAO `json:"InitialAbilities"`
+	SuccessionFromCasterEquip            bool              `json:"SuccessionFromCasterEquip"`
+	SuccessionFromCasterCharacterWeapon  bool              `json:"SuccessionFromCasterCharacterWeapon"`
+	SuccessionFromCasterCharacterGear    bool              `json:"SuccessionFromCasterCharacterGear"`
+	SuccessionFromCasterCharacterEngrave bool              `json:"SuccessionFromCasterCharacterEngrave"`
 }
 
 func (*SupporterEntityDAO) isSkillEntityDAO() {}

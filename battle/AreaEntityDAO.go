@@ -18,4 +18,5 @@ type AreaEntityDAOBase struct {
 	CheckBlockHit                    bool                  `json:"CheckBlockHit"`
 	AreaAbilities                    []SkillAbilityDAO     `json:"AreaAbilities"`
 	HitCheckCouplingKey              *string               `json:"HitCheckCouplingKey"`
+	HitCheckByTargetCenter           bool                  `json:"HitCheckByTargetCenter"`
 }

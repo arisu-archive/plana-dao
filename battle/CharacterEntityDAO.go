@@ -6,17 +6,18 @@ import (
 
 type CharacterEntityDAOBase struct {
 	SummonEntityDAOBase
-	CostumeId                           int64                             `json:"CostumeId"`
-	InitialAbilities                    []SkillAbilityDAO                 `json:"InitialAbilities"`
-	SuccessionFromCasterEquip           bool                              `json:"SuccessionFromCasterEquip"`
-	SuccessionFromCasterCharacterWeapon bool                              `json:"SuccessionFromCasterCharacterWeapon"`
-	SuccessionFromCasterCharacterGear   bool                              `json:"SuccessionFromCasterCharacterGear"`
-	InvisibleToStrikerPathing           bool                              `json:"InvisibleToStrikerPathing"`
-	UseLinkedSummons                    bool                              `json:"UseLinkedSummons"`
-	UseLinkedFormation                  bool                              `json:"UseLinkedFormation"`
-	LinkedFormationOffset               []Vector2                         `json:"LinkedFormationOffset"`
-	IsUseRetreat                        bool                              `json:"IsUseRetreat"`
-	RetreatLogicId                      *RetreatAppliedLogicEffectGroupid `json:"RetreatLogicId"`
+	CostumeId                            int64                             `json:"CostumeId"`
+	InitialAbilities                     []SkillAbilityDAO                 `json:"InitialAbilities"`
+	SuccessionFromCasterEquip            bool                              `json:"SuccessionFromCasterEquip"`
+	SuccessionFromCasterCharacterWeapon  bool                              `json:"SuccessionFromCasterCharacterWeapon"`
+	SuccessionFromCasterCharacterGear    bool                              `json:"SuccessionFromCasterCharacterGear"`
+	SuccessionFromCasterCharacterEngrave bool                              `json:"SuccessionFromCasterCharacterEngrave"`
+	InvisibleToStrikerPathing            bool                              `json:"InvisibleToStrikerPathing"`
+	UseLinkedSummons                     bool                              `json:"UseLinkedSummons"`
+	UseLinkedFormation                   bool                              `json:"UseLinkedFormation"`
+	LinkedFormationOffset                []Vector2                         `json:"LinkedFormationOffset"`
+	IsUseRetreat                         bool                              `json:"IsUseRetreat"`
+	RetreatLogicId                       *RetreatAppliedLogicEffectGroupid `json:"RetreatLogicId"`
 }
 
 type CharacterEntityDAO struct {

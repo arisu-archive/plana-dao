@@ -15,5 +15,6 @@ type AuraEntityDAOBase struct {
 	RemoveEntityIfSameEntitySpawn      SameAuraCheckCondition `json:"RemoveEntityIfSameEntitySpawn"`
 	RemoveEntityIfSkillCancel          bool                   `json:"RemoveEntityIfSkillCancel"`
 	MovingAreaOption                   MovingAreaOptions      `json:"MovingAreaOption"`
+	HitCheckByTargetCenter             bool                   `json:"HitCheckByTargetCenter"`
 	AreaAbilities                      []SkillAbilityDAO      `json:"AreaAbilities"`
 }

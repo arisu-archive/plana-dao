@@ -202,28 +202,28 @@ linters:
           - exhaustive
           - gocognit
           - intrange
-        path: ^battle/decode\.go$
+        path: ^(battle|stage)/decode\.go$
       - linters:
           - revive
-        path: ^battle/decode\.go$
+        path: ^(battle|stage)/decode\.go$
         text: enforce-switch-style
       - linters:
           - funlen
           - gochecknoinits
-        path: ^battle/unions\.go$
+        path: ^(battle|stage)/unions\.go$
       - linters:
           - revive
-        path: ^battle/unions\.go$
+        path: ^(battle|stage)/unions\.go$
         text: function-length
       - linters:
           - misspell
-        path: ^battle/([^/]{1,4}|.*([^t]|[^s]t|[^e]st|[^t]est|[^_]test))\.go$
+        path: ^(battle|stage)/([^/]{1,4}|.*([^t]|[^s]t|[^e]st|[^t]est|[^_]test))\.go$
       - linters:
           - wrapcheck
-        path: ^battle/
+        path: ^(battle|stage)/
       - linters:
           - revive
-        path: ^battle/
+        path: ^(battle|stage)/
         text: stutters
       - linters:
           - bodyclose

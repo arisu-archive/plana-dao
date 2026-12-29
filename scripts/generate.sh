@@ -6,7 +6,7 @@ if [[ $# -ne 2 ]]; then
   echo "Optional env vars:" >&2
   echo "  BA_TOGO_BIN     Path to a locally built ba-togo binary" >&2
   echo "  DECOMPILED_ZIP  Path to a local decompiled.zip archive" >&2
-  echo "  SKIP_LINT=1     Skip running golangci-lint --fix after generation" >&2
+  echo "  SKIP_LINT=1     Skip running golangci-lint fmt/run after generation" >&2
   exit 1
 fi
 
@@ -26,37 +26,90 @@ fi
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/plana-dao-gen.XXXXXX")"
-tx_dir="$(mktemp -d "${repo_root}/.generate-tx.XXXXXX")"
-swapped=0
-had_battle=0
-had_version=0
+for pkg in battle stage; do
+  if [[ -L "$pkg" || ( -e "$pkg" && ! -d "$pkg" ) ]]; then
+    echo "Refusing to proceed: non-directory path occupies ${pkg}" >&2
+    exit 1
+  fi
+done
+
+if [[ -L version.txt || ( -e version.txt && ! -f version.txt ) ]]; then
+  echo "Refusing to proceed: non-regular path occupies version.txt" >&2
+  exit 1
+fi
+
+tmp_dir=""
+tx_dir=""
+tx_active=0
+
+restore_entry() {
+  local name="$1"
+  local live="${repo_root}/${name}"
+  local cand="${tx_dir}/candidate/${name}"
+  local bak="${tx_dir}/backup/${name}"
+
+  if [[ -e "$bak" || -L "$bak" ]]; then
+    if [[ -e "$live" || -L "$live" ]]; then
+      if ! rm -rf "$live"; then
+        echo "ERROR: Failed to remove live ${name} during rollback; backup preserved at ${bak}" >&2
+        return 1
+      fi
+    fi
+    if ! mv "$bak" "$live"; then
+      echo "ERROR: Failed to restore ${name} from ${bak}; backup preserved at ${bak}" >&2
+      return 1
+    fi
+  elif [[ ! -e "$cand" && ! -L "$cand" ]]; then
+    if [[ -e "$live" || -L "$live" ]]; then
+      if ! rm -rf "$live"; then
+        echo "ERROR: Failed to remove newly installed ${name} during rollback; transaction preserved at ${tx_dir}" >&2
+        return 1
+      fi
+    fi
+  fi
+  return 0
+}
 
 cleanup() {
   local exit_code=$?
   set +e
-  if [[ "$swapped" -eq 1 ]]; then
-    if [[ "$had_battle" -eq 1 ]]; then
-      if [[ -d "${tx_dir}/backup/battle" ]]; then
-        rm -rf "${repo_root}/battle"
-        mv "${tx_dir}/backup/battle" "${repo_root}/battle"
-      fi
-    else
-      rm -rf "${repo_root}/battle"
-    fi
+  local restore_failed=0
 
-    if [[ "$had_version" -eq 1 ]]; then
-      if [[ -f "${tx_dir}/backup/version.txt" ]] && ! cmp -s "${tx_dir}/backup/version.txt" "${repo_root}/version.txt" 2>/dev/null; then
-        cp -p "${tx_dir}/backup/version.txt" "${repo_root}/version.txt"
-      fi
-    else
-      rm -f "${repo_root}/version.txt"
+  if [[ "$tx_active" -eq 1 && -n "$tx_dir" ]]; then
+    if ! restore_entry version.txt; then
+      restore_failed=1
+    fi
+    if ! restore_entry stage; then
+      restore_failed=1
+    fi
+    if ! restore_entry battle; then
+      restore_failed=1
     fi
   fi
-  rm -rf "$tx_dir" "$tmp_dir"
+
+  if [[ "$restore_failed" -eq 1 ]]; then
+    echo "ERROR: Rollback failed; transaction backup directory preserved at: ${tx_dir}" >&2
+    if [[ "$exit_code" -eq 0 ]]; then
+      exit_code=1
+    fi
+  elif [[ -n "$tx_dir" ]]; then
+    rm -rf "$tx_dir"
+  fi
+
+  if [[ -n "$tmp_dir" ]]; then
+    rm -rf "$tmp_dir"
+  fi
   exit "$exit_code"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+tmp_base="${TMPDIR:-/tmp}"
+tmp_base="${tmp_base%/}"
+tmp_dir="$(mktemp -d "${tmp_base}/plana-dao-gen.XXXXXX")"
+tx_dir="$(mktemp -d "${repo_root}/.generate-tx.XXXXXX")"
+mkdir -p "${tx_dir}/candidate" "${tx_dir}/backup"
 
 zip_path=""
 if [[ -n "${DECOMPILED_ZIP:-}" ]]; then
@@ -71,8 +124,8 @@ else
 fi
 
 decompiled_dir="${tmp_dir}/decompiled"
-stage_dir="${tmp_dir}/stage/battle"
-mkdir -p "$decompiled_dir" "$stage_dir"
+gen_dir="${tmp_dir}/gen"
+mkdir -p "$decompiled_dir" "${gen_dir}/battle" "${gen_dir}/stage"
 
 unzip -oq "$zip_path" "DiffableCs/BlueArchive/**" -d "$decompiled_dir"
 
@@ -81,81 +134,133 @@ if [[ ! -d "${decompiled_dir}/DiffableCs/BlueArchive" ]]; then
   exit 1
 fi
 
-convert_args=(
-  convert
-  -i "${decompiled_dir}/DiffableCs/BlueArchive"
-  -o "$stage_dir"
-  --roots "MX.GameData.DAO.Battle.LogicEffectDAO,MX.GameData.DAO.Battle.SkillLogicDAO,MX.AppData.DAO.Battle.SkillVisualDAO"
-  --map "FlatData=github.com/arisu-archive/plana-flatbuffers/go/flatdata"
-  --target go-memorypack
-  -m "github.com/arisu-archive/plana-dao"
-)
-
+ba_togo_bin=""
 if [[ -n "${BA_TOGO_BIN:-}" ]]; then
-  if [[ ! -x "$BA_TOGO_BIN" ]]; then
+  if [[ ! -f "$BA_TOGO_BIN" || ! -x "$BA_TOGO_BIN" ]]; then
     echo "BA_TOGO_BIN is not executable: $BA_TOGO_BIN" >&2
     exit 1
   fi
-  "$BA_TOGO_BIN" "${convert_args[@]}"
+  ba_togo_bin="$BA_TOGO_BIN"
 else
-  go run github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest "${convert_args[@]}"
-fi
-
-shopt -s nullglob
-generated_files=("${stage_dir}"/*.go)
-shopt -u nullglob
-
-if [[ ${#generated_files[@]} -eq 0 ]]; then
-  echo "Generator produced no Go files; aborting without modifying battle/" >&2
-  exit 1
-fi
-
-candidate_battle="${tx_dir}/candidate/battle"
-candidate_version="${tx_dir}/candidate/version.txt"
-mkdir -p "$candidate_battle" "${tx_dir}/backup"
-
-if [[ -d battle ]]; then
-  had_battle=1
-  cp -RpP battle/. "${candidate_battle}/"
-  find "$candidate_battle" -maxdepth 1 -type f -name '*.go' ! -name '*_test.go' -delete
-fi
-
-copied_generated=0
-for file in "${generated_files[@]}"; do
-  base="$(basename "$file")"
-  if [[ "$base" == *_test.go ]]; then
-    continue
-  fi
-  dest="${candidate_battle}/${base}"
-  if [[ -e "$dest" || -L "$dest" ]]; then
-    echo "Refusing to overwrite non-regular preserved path occupying generated target: battle/${base}" >&2
+  mkdir -p "${tmp_dir}/bin"
+  GOBIN="${tmp_dir}/bin" go install github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest
+  ba_togo_bin="${tmp_dir}/bin/ba-togo"
+  if [[ ! -f "$ba_togo_bin" || ! -x "$ba_togo_bin" ]]; then
+    echo "Failed to install ba-togo binary at: $ba_togo_bin" >&2
     exit 1
   fi
-  cp "$file" "${candidate_battle}/${base}"
-  copied_generated=$((copied_generated + 1))
-done
-
-if [[ "$copied_generated" -eq 0 ]]; then
-  echo "Generator produced no non-test Go files; aborting without modifying battle/" >&2
-  exit 1
 fi
 
-if [[ -f version.txt ]]; then
-  had_version=1
-  cp -p version.txt "${tx_dir}/backup/version.txt"
-fi
+run_convert() {
+  local pkg="$1"
+  local roots="$2"
+  "$ba_togo_bin" \
+    convert \
+    -i "${decompiled_dir}/DiffableCs/BlueArchive" \
+    -o "${gen_dir}/${pkg}" \
+    --roots "$roots" \
+    --map "FlatData=github.com/arisu-archive/plana-flatbuffers/go/flatdata" \
+    --target go-memorypack \
+    -m "github.com/arisu-archive/plana-dao"
+}
 
-printf '%s' "$version" > "$candidate_version"
+run_convert battle "MX.GameData.DAO.Battle.LogicEffectDAO,MX.GameData.DAO.Battle.SkillLogicDAO,MX.AppData.DAO.Battle.SkillVisualDAO"
+run_convert stage "MX.Logic.Battles.StageSaveData.StageSaveData"
 
-swapped=1
-if [[ "$had_battle" -eq 1 ]]; then
-  mv battle "${tx_dir}/backup/battle"
-fi
-mv "$candidate_battle" battle
+fmt_dir="${tmp_dir}/fmt"
+
+stage_generated_non_test() {
+  local pkg="$1"
+  local gen_pkg_dir="${gen_dir}/${pkg}"
+  local fmt_pkg_dir="${fmt_dir}/${pkg}"
+
+  shopt -s nullglob
+  local generated_files=("${gen_pkg_dir}"/*.go)
+  shopt -u nullglob
+
+  if [[ ${#generated_files[@]} -eq 0 ]]; then
+    echo "Generator produced no Go files for ${pkg}; aborting without modifying repository" >&2
+    exit 1
+  fi
+
+  mkdir -p "$fmt_pkg_dir"
+
+  local staged_generated=0
+  local file base
+  for file in "${generated_files[@]}"; do
+    base="$(basename "$file")"
+    if [[ "$base" == *_test.go ]]; then
+      continue
+    fi
+    cp "$file" "${fmt_pkg_dir}/${base}"
+    staged_generated=$((staged_generated + 1))
+  done
+
+  if [[ "$staged_generated" -eq 0 ]]; then
+    echo "Generator produced no non-test Go files for ${pkg}; aborting without modifying repository" >&2
+    exit 1
+  fi
+}
+
+stage_generated_non_test battle
+stage_generated_non_test stage
 
 if [[ "${SKIP_LINT:-0}" != "1" ]] && command -v golangci-lint >/dev/null 2>&1; then
-  golangci-lint run --fix ./...
+  golangci-lint fmt "${fmt_dir}/battle" "${fmt_dir}/stage"
 fi
 
-mv "$candidate_version" version.txt
-swapped=0
+prepare_package() {
+  local pkg="$1"
+  local fmt_pkg_dir="${fmt_dir}/${pkg}"
+  local candidate_pkg="${tx_dir}/candidate/${pkg}"
+
+  shopt -s nullglob
+  local generated_files=("${fmt_pkg_dir}"/*.go)
+  shopt -u nullglob
+
+  mkdir -p "$candidate_pkg"
+
+  if [[ -d "${repo_root}/${pkg}" ]]; then
+    cp -RpP "${repo_root}/${pkg}/." "${candidate_pkg}/"
+    find "$candidate_pkg" -maxdepth 1 -type f -name '*.go' ! -name '*_test.go' -delete
+  fi
+
+  local file base dest
+  for file in "${generated_files[@]}"; do
+    base="$(basename "$file")"
+    dest="${candidate_pkg}/${base}"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+      echo "Refusing to overwrite non-regular preserved path occupying generated target: ${pkg}/${base}" >&2
+      exit 1
+    fi
+    cp "$file" "$dest"
+  done
+}
+
+prepare_package battle
+prepare_package stage
+
+printf '%s' "$version" > "${tx_dir}/candidate/version.txt"
+
+install_entry() {
+  local name="$1"
+  local live="${repo_root}/${name}"
+  local cand="${tx_dir}/candidate/${name}"
+  local bak="${tx_dir}/backup/${name}"
+
+  if [[ -e "$live" || -L "$live" ]]; then
+    mv "$live" "$bak"
+  fi
+  mv "$cand" "$live"
+}
+
+tx_active=1
+install_entry battle
+install_entry stage
+
+if [[ "${SKIP_LINT:-0}" != "1" ]] && command -v golangci-lint >/dev/null 2>&1; then
+  golangci-lint run ./...
+fi
+
+install_entry version.txt
+tx_active=0

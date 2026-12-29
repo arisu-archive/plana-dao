@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/arisu-archive/plana-dao/compare/v1.2.0...v1.3.0) (2026-12-29)
+
+
+### Features
+
+* **stage:** add stage DAO package and two-package generator for 1.76.490871 ([#7](https://github.com/arisu-archive/plana-dao/issues/7)) ([9e9a391](https://github.com/arisu-archive/plana-dao/commit/9e9a3919626dcb2d2995084a0ce8fb3cb3411b20))
+
 ## [1.2.0](https://github.com/arisu-archive/plana-dao/compare/v1.1.0...v1.2.0) (2026-12-29)
 
 

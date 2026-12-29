@@ -18,7 +18,7 @@ on:
         type: string
         required: false
         default: ""
-        description: "Target plana-flatbuffers version (optional, e.g. v0.20.0)"
+        description: "Target plana-flatbuffers version (optional, e.g. v0.21.0)"
 
 permissions:
   contents: read
@@ -160,8 +160,8 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           base: master
           branch: feat/generate-dao-${{ needs.determine-version.outputs.version }}
-          commit-message: "feat(battle): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
-          title: "feat(battle): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          commit-message: "feat(dao): generate battle and stage DAO models for ${{ needs.determine-version.outputs.version }}"
+          title: "feat(dao): generate battle and stage DAO models for ${{ needs.determine-version.outputs.version }}"
           body: "* Version: ${{ needs.determine-version.outputs.version }}"
           labels: |
             needs-review
@@ -170,6 +170,7 @@ jobs:
           committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
           add-paths: |
             battle
+            stage
             version.txt
             go.mod
             go.sum

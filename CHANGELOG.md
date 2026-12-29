@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/arisu-archive/plana-dao/compare/v1.1.0...v1.2.0) (2026-12-29)
+
+
+### Features
+
+* **battle:** generate battle DAO models for 1.76.490871 ([#8](https://github.com/arisu-archive/plana-dao/issues/8)) ([09a12e9](https://github.com/arisu-archive/plana-dao/commit/09a12e98bc56841fcd72af09252a6710cd3cef03))
+
 ## [1.1.0](https://github.com/arisu-archive/plana-dao/compare/v1.0.0...v1.1.0) (2026-12-25)
 
 
